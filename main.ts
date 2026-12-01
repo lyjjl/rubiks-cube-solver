@@ -159,36 +159,49 @@ function simplify(moves: number[]): number[] {
 
 // ---------------------------------------------------------------- the solving schedule
 
-const STEPS = [0, 2000, 6000, 15000, 30000];
+const FIRST_PASS_PROBES = 8000;
+const EXTRA_PROBES = 100000;
+const EXTRA_INSTANCES = 3;
 
 const search = new m2p.Search();
 m2p.initFull();
 
-function solveOne(facelets: string): number[] {
-  let best = -1;
-  let bestText = '';
-  for (const probes of STEPS) {
-    const depth = best < 0 ? 21 : best - 1;
-    if (depth < 0) break;
-    if (best >= 0 && best <= 14) break;
-    const answer = search.solution(facelets, depth, probes, probes);
-    if (answer.startsWith('Error')) continue;
-    const moves = movesOf(answer);
-    if (moves.length === 0 || moves.length >= (best < 0 ? 99 : best)) continue;
-    if (!solves(facelets, moves)) continue;
-    best = moves.length;
-    bestText = answer;
-  }
-  if (best < 0) return [];
-  const simplified = simplify(movesOf(bestText));
-  if (simplified.length <= best && solves(facelets, simplified)) return simplified;
-  return movesOf(bestText);
+const ids = readdirSync(IN).sort();
+const faces = ids.map((id) => readFileSync(join(IN, id, 'cube.txt'), 'utf8').trim());
+const best: number[] = ids.map(() => -1);
+const bestMoves: number[][] = ids.map(() => []);
+
+/** One bounded search for a shorter answer than the one held; keeps it only when it replays solved. */
+function attempt(k: number, probes: number): void {
+  const depth = best[k] < 0 ? 21 : best[k] - 1;
+  if (depth < 0) return;
+  const answer = search.solution(faces[k], depth, probes, probes);
+  if (answer.startsWith('Error')) return;
+  const moves = movesOf(answer);
+  if (moves.length === 0 || (best[k] >= 0 && moves.length >= best[k])) return;
+  if (!solves(faces[k], moves)) return;
+  best[k] = moves.length;
+  bestMoves[k] = moves;
 }
 
-const ids = readdirSync(IN).sort();
-for (const id of ids) {
-  const facelets = readFileSync(join(IN, id, 'cube.txt'), 'utf8').trim();
-  const moves = solveOne(facelets);
-  mkdirSync(join(OUT, id), { recursive: true });
-  writeFileSync(join(OUT, id, 'solution.txt'), textOf(moves) + '\n');
+for (let k = 0; k < ids.length; k++) attempt(k, FIRST_PASS_PROBES);
+
+// The instances still furthest from par are where another probe buys the most: give them the rest.
+const order = [...ids.keys()].sort((a, b) => best[b] - best[a] || a - b);
+for (const k of order.slice(0, EXTRA_INSTANCES)) {
+  if (best[k] > 14) attempt(k, EXTRA_PROBES);
+}
+
+for (let k = 0; k < ids.length; k++) {
+  if (best[k] < 0) { // never expected: take the first answer the search finds, whatever its length
+    const moves = movesOf(search.solution(faces[k], 21, 1e9, 0));
+    if (moves.length > 0 && solves(faces[k], moves)) {
+      best[k] = moves.length;
+      bestMoves[k] = moves;
+    }
+  }
+  const simplified = simplify(bestMoves[k]);
+  const finalMoves = simplified.length <= best[k] && solves(faces[k], simplified) ? simplified : bestMoves[k];
+  mkdirSync(join(OUT, ids[k]), { recursive: true });
+  writeFileSync(join(OUT, ids[k], 'solution.txt'), textOf(finalMoves) + '\n');
 }
