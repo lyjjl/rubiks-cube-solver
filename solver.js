@@ -541,18 +541,34 @@ var min2phase = (function() {
 		}
 		return this.prun <= depth;
 	}
-	CoordCube.prototype.doMovePrun = function(cc, m, isPhase1) {
+	CoordCube.prototype.doMovePrun = function(cc, m, isPhase1, maxl) {
 		this.slice = SliceMove[cc.slice * N_MOVES + m];
 		this.flip = FlipMove[(cc.flip >> 3) * N_MOVES + Sym8Move[m << 3 | cc.flip & 7]] ^ (cc.flip & 7);
 		this.twst = TwstMove[(cc.twst >> 3) * N_MOVES + Sym8Move[m << 3 | cc.twst & 7]] ^ (cc.twst & 7);
-		this.prun = Math.max(
-			getPruningMax(SliceTwstPrunMax, SliceTwstPrun,
-				(this.twst >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.twst & 7]),
-			getPruningMax(SliceFlipPrunMax, SliceFlipPrun,
-				(this.flip >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.flip & 7]),
-			USE_TWST_FLIP_PRUN ? getPruningMax(TwstFlipPrunMax, TwstFlipPrun,
-				(this.twst >> 3) << 11 | FlipS2RF[this.flip ^ (this.twst & 7)]) : 0);
-		return this.prun;
+		var p = getPruningMax(SliceTwstPrunMax, SliceTwstPrun,
+			(this.twst >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.twst & 7]);
+		if (p > maxl) {
+			this.prun = p;
+			return p;
+		}
+		var q = getPruningMax(SliceFlipPrunMax, SliceFlipPrun,
+			(this.flip >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.flip & 7]);
+		if (q > p) {
+			p = q;
+		}
+		if (p > maxl) {
+			this.prun = p;
+			return p;
+		}
+		if (USE_TWST_FLIP_PRUN) {
+			q = getPruningMax(TwstFlipPrunMax, TwstFlipPrun,
+				(this.twst >> 3) << 11 | FlipS2RF[this.flip ^ (this.twst & 7)]);
+			if (q > p) {
+				p = q;
+			}
+		}
+		this.prun = p;
+		return p;
 	}
 	CoordCube.prototype.doMovePrunConj = function(cc, m) {
 		m = SymMove[3][m];
@@ -815,7 +831,7 @@ var min2phase = (function() {
 					continue;
 				}
 
-				var prun = this.nodeUD[maxl].doMovePrun(node, m, true);
+				var prun = this.nodeUD[maxl].doMovePrun(node, m, true, maxl);
 				if (prun > maxl) {
 					break;
 				} else if (prun == maxl) {
