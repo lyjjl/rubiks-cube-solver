@@ -161,7 +161,7 @@ function simplify(moves: number[]): number[] {
 
 const FIRST_PASS_PROBES = 8000;
 const EXTRA_PROBES = 100000;
-const EXTRA_INSTANCES = 3;
+const EXTRA_INSTANCES = 4;
 
 const search = new m2p.Search();
 m2p.initFull();
