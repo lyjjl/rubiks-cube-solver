@@ -502,30 +502,23 @@ var min2phase = (function() {
 	}
 	CoordCube.prototype.calcPruning = function(isPhase1) {
 		this.prun = Math.max(
-			getPruningMax(SliceTwstPrunMax, SliceTwstPrun,
-				(this.twst >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.twst & 7]),
-			getPruningMax(SliceFlipPrunMax, SliceFlipPrun,
-				(this.flip >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.flip & 7]),
-			USE_CONJ_PRUN ? getPruningMax(TwstFlipPrunMax, TwstFlipPrun,
-				(this.twstc >> 3) << 11 | FlipS2RF[this.flipc ^ (this.twstc & 7)]) : 0,
-			USE_TWST_FLIP_PRUN ? getPruningMax(TwstFlipPrunMax, TwstFlipPrun,
-				(this.twst >> 3) << 11 | FlipS2RF[this.flip ^ (this.twst & 7)]) : 0
+			getPruning(SliceTwstPrun, (this.twst >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.twst & 7]),
+			getPruning(SliceFlipPrun, (this.flip >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.flip & 7]),
+			USE_CONJ_PRUN ? getPruning(TwstFlipPrun, (this.twstc >> 3) << 11 | FlipS2RF[this.flipc ^ (this.twstc & 7)]) : 0,
+			USE_TWST_FLIP_PRUN ? getPruning(TwstFlipPrun, (this.twst >> 3) << 11 | FlipS2RF[this.flip ^ (this.twst & 7)]) : 0
 		);
 	}
 	CoordCube.prototype.setWithPrun = function(cc, depth) {
 		this.twst = cc.getTwstSym();
 		this.flip = cc.getFlipSym();
-		this.prun = USE_TWST_FLIP_PRUN ? getPruningMax(TwstFlipPrunMax, TwstFlipPrun,
-			(this.twst >> 3) << 11 | FlipS2RF[this.flip ^ (this.twst & 7)]) : 0;
+		this.prun = USE_TWST_FLIP_PRUN ? getPruning(TwstFlipPrun, (this.twst >> 3) << 11 | FlipS2RF[this.flip ^ (this.twst & 7)]) : 0;
 		if (this.prun > depth) {
 			return false;
 		}
 		this.slice = cc.getSlice();
 		this.prun = Math.max(this.prun,
-			getPruningMax(SliceTwstPrunMax, SliceTwstPrun,
-				(this.twst >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.twst & 7]),
-			getPruningMax(SliceFlipPrunMax, SliceFlipPrun,
-				(this.flip >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.flip & 7]));
+			getPruning(SliceTwstPrun, (this.twst >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.twst & 7]),
+			getPruning(SliceFlipPrun, (this.flip >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.flip & 7]));
 		if (this.prun > depth) {
 			return false;
 		}
@@ -536,8 +529,7 @@ var min2phase = (function() {
 			this.twstc = pc.getTwstSym();
 			this.flipc = pc.getFlipSym();
 			this.prun = Math.max(this.prun,
-				getPruningMax(TwstFlipPrunMax, TwstFlipPrun,
-					(this.twstc >> 3) << 11 | FlipS2RF[this.flipc ^ (this.twstc & 7)]));
+				getPruning(TwstFlipPrun, (this.twstc >> 3) << 11 | FlipS2RF[this.flipc ^ (this.twstc & 7)]));
 		}
 		return this.prun <= depth;
 	}
@@ -545,14 +537,12 @@ var min2phase = (function() {
 		this.slice = SliceMove[cc.slice * N_MOVES + m];
 		this.flip = FlipMove[(cc.flip >> 3) * N_MOVES + Sym8Move[m << 3 | cc.flip & 7]] ^ (cc.flip & 7);
 		this.twst = TwstMove[(cc.twst >> 3) * N_MOVES + Sym8Move[m << 3 | cc.twst & 7]] ^ (cc.twst & 7);
-		var p = getPruningMax(SliceTwstPrunMax, SliceTwstPrun,
-			(this.twst >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.twst & 7]);
+		var p = getPruning(SliceTwstPrun, (this.twst >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.twst & 7]);
 		if (p > maxl) {
 			this.prun = p;
 			return p;
 		}
-		var q = getPruningMax(SliceFlipPrunMax, SliceFlipPrun,
-			(this.flip >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.flip & 7]);
+		var q = getPruning(SliceFlipPrun, (this.flip >> 3) * N_SLICE + SliceConj[this.slice << 3 | this.flip & 7]);
 		if (q > p) {
 			p = q;
 		}
@@ -561,8 +551,7 @@ var min2phase = (function() {
 			return p;
 		}
 		if (USE_TWST_FLIP_PRUN) {
-			q = getPruningMax(TwstFlipPrunMax, TwstFlipPrun,
-				(this.twst >> 3) << 11 | FlipS2RF[this.flip ^ (this.twst & 7)]);
+			q = getPruning(TwstFlipPrun, (this.twst >> 3) << 11 | FlipS2RF[this.flip ^ (this.twst & 7)]);
 			if (q > p) {
 				p = q;
 			}
@@ -574,8 +563,7 @@ var min2phase = (function() {
 		m = SymMove[3][m];
 		this.flipc = FlipMove[(cc.flipc >> 3) * N_MOVES + Sym8Move[m << 3 | cc.flipc & 7]] ^ (cc.flipc & 7);
 		this.twstc = TwstMove[(cc.twstc >> 3) * N_MOVES + Sym8Move[m << 3 | cc.twstc & 7]] ^ (cc.twstc & 7);
-		return getPruningMax(TwstFlipPrunMax, TwstFlipPrun,
-			(this.twstc >> 3) << 11 | FlipS2RF[this.flipc ^ (this.twstc & 7)]);
+		return getPruning(TwstFlipPrun, (this.twstc >> 3) << 11 | FlipS2RF[this.flipc ^ (this.twstc & 7)]);
 	}
 	Search.prototype.solution = function(facelets, maxDepth, probeMax, probeMin, verbose, firstAxisFilter, lastAxisFilter) {
 		initPrunTables();
@@ -775,10 +763,8 @@ var min2phase = (function() {
 		p2edge >>= 4;
 		var p2mid = phase2Cubie.getMPerm();
 		var prun = Math.max(
-			getPruningMax(EPermCCombPPrunMax, EPermCCombPPrun,
-				p2edge * N_COMB + CCombPConj[(Perm2CombP[p2corn] & 0xff) << 4 | SymMultInv[p2esym][p2csym]]),
-			getPruningMax(MCPermPrunMax, MCPermPrun,
-				p2corn * N_MPERM + MPermConj[p2mid << 4 | p2csym]));
+			getPruning(EPermCCombPPrun, p2edge * N_COMB + CCombPConj[(Perm2CombP[p2corn] & 0xff) << 4 | SymMultInv[p2esym][p2csym]]),
+			getPruning(MCPermPrun, p2corn * N_MPERM + MPermConj[p2mid << 4 | p2csym]));
 		var maxDep2 = Math.min(MAX_DEPTH2, this.sol - this.length1);
 		if (prun >= maxDep2) {
 			return prun > maxDep2 ? 2 : 1;
@@ -905,21 +891,18 @@ var min2phase = (function() {
 			var cornx = CPermMove[corn * N_MOVES2 + SymMoveUD[csym][m]];
 			var csymx = SymMult[cornx & 0xf][csym];
 			cornx >>= 4;
-			if (getPruningMax(MCPermPrunMax, MCPermPrun,
-					cornx * N_MPERM + MPermConj[midx << 4 | csymx]) >= maxl) {
+			if (getPruning(MCPermPrun, cornx * N_MPERM + MPermConj[midx << 4 | csymx]) >= maxl) {
 				continue;
 			}
 			var edgex = EPermMove[edge * N_MOVES2 + SymMoveUD[esym][m]];
 			var esymx = SymMult[edgex & 0xf][esym];
 			edgex >>= 4;
-			if (getPruningMax(EPermCCombPPrunMax, EPermCCombPPrun,
-					edgex * N_COMB + CCombPConj[(Perm2CombP[cornx] & 0xff) << 4 | SymMultInv[esymx][csymx]]) >= maxl) {
+			if (getPruning(EPermCCombPPrun, edgex * N_COMB + CCombPConj[(Perm2CombP[cornx] & 0xff) << 4 | SymMultInv[esymx][csymx]]) >= maxl) {
 				continue;
 			}
 			var edgei = getPermSymInv(edgex, esymx, false);
 			var corni = getPermSymInv(cornx, csymx, true);
-			if (getPruningMax(EPermCCombPPrunMax, EPermCCombPPrun,
-					(edgei >> 4) * N_COMB + CCombPConj[(Perm2CombP[corni >> 4] & 0xff) << 4 | SymMultInv[edgei & 0xf][corni & 0xf]]) >= maxl) {
+			if (getPruning(EPermCCombPPrun, (edgei >> 4) * N_COMB + CCombPConj[(Perm2CombP[corni >> 4] & 0xff) << 4 | SymMultInv[edgei & 0xf][corni & 0xf]]) >= maxl) {
 				continue;
 			}
 
